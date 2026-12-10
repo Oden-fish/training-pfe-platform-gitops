@@ -1,0 +1,60 @@
+{{- with .Values.loanScreening }}
+# 環境リポジトリの envs/<環境>/environment.yaml ごとに、Application(loan-screening-<環境>)を 1 つ作る。
+# 環境を増やすときは、環境リポジトリにディレクトリを追加するだけでよい。
+{{- /* ApplicationSet が展開する値(.path や .chartVersion)は、Helm に展開させないように {{` ... `}} の形で書いている */}}
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: loan-screening
+  namespace: {{ $.Release.Namespace }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: {{ .environmentsRepoURL }}
+        revision: {{ .revision }}
+        files:
+          - path: envs/*/environment.yaml
+  template:
+    metadata:
+      name: {{`loan-screening-{{ .path.basename }}`}}
+      labels:
+        app.kubernetes.io/part-of: loan-screening-application
+        environment: {{`'{{ .path.basename }}'`}}
+      # Application を消したら(環境のディレクトリを消したら)、その環境のリソースも消す
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: loan-screening
+      sources:
+        # アプリの chart。バージョンは環境リポジトリの environment.yaml(chartVersion)で決まる
+        - repoURL: oci://{{ .registry }}/loan-screening-application
+          path: .
+          targetRevision: {{`'{{ .chartVersion }}'`}}
+          helm:
+            releaseName: loan
+            valueFiles:
+              - {{`'$values/{{ .path.path }}/values.yaml'`}}
+            valuesObject:
+              image:
+                registry: {{ .registry }}
+        # values を読むための環境リポジトリ($values)
+        - repoURL: {{ .environmentsRepoURL }}
+          targetRevision: {{ .revision }}
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{`loan-screening-{{ .path.basename }}`}}
+      syncPolicy:
+        # Git の内容と違っていたら、自動で合わせる(クラスターを直接変えても戻る)
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        # 名前空間をサービスメッシュ(Istio の ambient)に入れる
+        managedNamespaceMetadata:
+          labels:
+            istio.io/dataplane-mode: ambient
+{{- end }}
