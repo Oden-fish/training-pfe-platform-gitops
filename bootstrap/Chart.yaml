@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform-bootstrap
+description: Argo CD の起点。プロジェクト(AppProject)と、環境リポジトリを読む ApplicationSet を作る
+type: application
+version: 0.1.0

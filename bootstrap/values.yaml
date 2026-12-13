@@ -1,0 +1,11 @@
+# root の Application(training-pfe-workshop の make gitops で作る)が、この値を渡す。
+# Owner やレジストリのパスはリポジトリに書かず、ここに渡す値で決める。
+
+# 与信審査アプリの環境(dev / staging / production)
+loanScreening:
+  # 環境リポジトリ(training-pfe-loan-screening-environments)の URL
+  environmentsRepoURL: ""
+  # 環境リポジトリのブランチ
+  revision: main
+  # chart(loan-screening-application)とサービスのイメージの取得元(例: docker.io/<namespace>)
+  registry: ""

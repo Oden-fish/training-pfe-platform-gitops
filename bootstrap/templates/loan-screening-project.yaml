@@ -1,0 +1,22 @@
+{{- with .Values.loanScreening }}
+# 与信審査アプリの環境のプロジェクト。アプリチームが環境リポジトリで変えられる範囲を、プラットフォームチームが決める
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: loan-screening
+  namespace: {{ $.Release.Namespace }}
+spec:
+  description: 与信審査アプリの環境(環境リポジトリで管理する)
+  # 取得してよいのは、環境リポジトリと、アプリの chart だけ
+  sourceRepos:
+    - {{ required "loanScreening.environmentsRepoURL を指定してください" .environmentsRepoURL }}
+    - oci://{{ required "loanScreening.registry を指定してください" .registry }}/loan-screening-application
+  # デプロイしてよいのは、このクラスターの loan-screening-* の名前空間だけ
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: loan-screening-*
+  # クラスター全体に効くリソースは、名前空間(Argo CD が作る)だけを許す
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+{{- end }}
