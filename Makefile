@@ -20,6 +20,9 @@ help: ## ターゲットの一覧を表示する
 lint: $(HELM) ## bootstrap/ をチェックする(helm lint と、テンプレートの展開)
 	$(HELM) lint --strict bootstrap $(LINT_VALUES)
 	$(HELM) template platform bootstrap --namespace argocd $(LINT_VALUES) > /dev/null
+	@# プラットフォームの API を入れる場合(Ch5)
+	$(HELM) template platform bootstrap --namespace argocd $(LINT_VALUES) \
+	  --set platformApis.enabled=true --set platformApis.registry=docker.io/example > /dev/null
 
 $(HELM):
 	mkdir -p $(LOCALBIN)

@@ -1,0 +1,40 @@
+{{- with .Values.platformApis }}
+{{- if .enabled }}
+# プラットフォームの API(training-pfe-platform-apis)。Configuration パッケージを入れると、Crossplane が
+# XRD(Database、KeyValueStore、MessageBroker)、Composition、関数を入れる。
+# 新しいバージョンを出すときは、values.yaml の platformApis.version を書き換えて PR にする。
+apiVersion: pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: platform-apis
+  annotations:
+    # Git から消しても、クラスターからは消さない。Configuration を消すと XRD が消え、
+    # それを使っている環境のデータサービス(XR と、その DB や Kafka)もすべて消えてしまうため
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: {{ required "platformApis.registry を指定してください" .registry }}/platform-apis:{{ required "platformApis.version を指定してください" .version }}
+---
+# Crossplane に、Composition が作るリソースを扱う権限を与える。
+# Crossplane は、XR やマネージドリソース以外のリソース(CNPG や Strimzi のリソースなど)を、権限が無いと作れない。
+# ラベル rbac.crossplane.io/aggregate-to-crossplane で、Crossplane の ClusterRole にまとめられる。
+# Composition で新しい種類のリソースを使うときは、ここに足す(パッケージには RBAC を入れられないため)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform-apis:aggregate-to-crossplane
+  labels:
+    rbac.crossplane.io/aggregate-to-crossplane: "true"
+rules:
+  # Database(CloudNativePG)
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [clusters]
+    verbs: ["*"]
+  # MessageBroker(Strimzi)
+  - apiGroups: [kafka.strimzi.io]
+    resources: [kafkas, kafkanodepools, kafkatopics]
+    verbs: ["*"]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: ["*"]
+{{- end }}
+{{- end }}

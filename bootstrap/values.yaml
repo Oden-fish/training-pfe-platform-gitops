@@ -9,3 +9,12 @@ loanScreening:
   revision: main
   # chart(loan-screening-application)とサービスのイメージの取得元(例: docker.io/<namespace>)
   registry: ""
+
+# プラットフォームの API(training-pfe-platform-apis の Configuration パッケージ)。Ch5 で使う
+platformApis:
+  # Crossplane が入っているか。make gitops が、クラスターを調べて渡す
+  enabled: false
+  # パッケージの取得元(例: docker.io/<namespace>)
+  registry: ""
+  # パッケージのバージョン。API を更新するときは、ここを書き換えて PR にする
+  version: v0.1.0

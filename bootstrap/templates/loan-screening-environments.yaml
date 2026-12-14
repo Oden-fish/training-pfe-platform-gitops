@@ -43,6 +43,13 @@ spec:
         - repoURL: {{ .environmentsRepoURL }}
           targetRevision: {{ .revision }}
           ref: values
+        # 環境のデータサービス(Ch5)。envs/<環境>/infrastructure.yaml に書いた XR(Database など)をそのまま入れる。
+        # ファイルが無い環境では、何も入れない
+        - repoURL: {{ .environmentsRepoURL }}
+          targetRevision: {{ .revision }}
+          path: {{`'{{ .path.path }}'`}}
+          directory:
+            include: infrastructure.yaml
       destination:
         server: https://kubernetes.default.svc
         namespace: {{`loan-screening-{{ .path.basename }}`}}
@@ -53,6 +60,13 @@ spec:
           selfHeal: true
         syncOptions:
           - CreateNamespace=true
+        # 失敗したら、間隔を空けてやり直す(例: プラットフォームの API がまだ入っていないときに、XR を作れなかった場合)
+        retry:
+          limit: 10
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
         # 名前空間をサービスメッシュ(Istio の ambient)に入れる
         managedNamespaceMetadata:
           labels:
