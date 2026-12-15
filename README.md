@@ -14,7 +14,10 @@ root の Application(platform)        training-pfe-workshop の make gitops で�
     │   └── loan-screening-production
     └── (Crossplane が入っているとき)プラットフォームの API
         ├── Configuration platform-apis
-        └── ClusterRole platform-apis:aggregate-to-crossplane
+        ├── ClusterRole platform-apis:aggregate-to-crossplane
+        ├── Provider crossplane-contrib-provider-helm と ClusterProviderConfig in-cluster(Ch6)
+        ├── EnvironmentConfig platform-settings(Ch6)
+        └── 開発者ポータル bespoke-dev-portal(Ch6。devPortal.tag を書いたとき)
 ```
 
 ## bootstrap/
@@ -55,6 +58,21 @@ root の Application が、次の値を渡します。Owner やレジストリ�
 
 - `Configuration` は、Git から消してもクラスターからは消しません(`Prune=false`、`Delete=false`)。消すと XRD が消え、それを使っている環境のデータサービスもすべて消えるためです。
 - Crossplane は、Composition が作るリソース(CloudNativePG の `Cluster`、Strimzi の `Kafka` など)を扱う権限を持っていません。ClusterRole で与えます(パッケージには権限を入れられないため)。Composition で新しい種類のリソースを使うときは、ここに足します。
+
+### 開発環境(Ch6)
+
+`training-pfe-platform-apis` の `Environment`(vCluster と与信審査アプリの開発環境)が使うものを入れます。`platformApis.enabled` のときだけ入れます。
+
+| リソース | 内容 | 値 |
+|---|---|---|
+| `Provider` `crossplane-contrib-provider-helm` | Crossplane から Helm の chart を入れる。vCluster と、vCluster の中のアプリを入れる | `providerHelm.version`(`platform-apis` の `dependsOn` とそろえる) |
+| `DeploymentRuntimeConfig` `provider-helm` | provider-helm の設定。状態を確かめる間隔を 1 分にする(既定の 10 分では、更新の反映が遅いため) | |
+| `ClusterRoleBinding` `provider-helm-cluster-admin` | provider-helm に cluster-admin を与える。vCluster の chart が ClusterRole などを作るため | |
+| `ClusterProviderConfig` `in-cluster` | provider-helm が、このクラスターに chart を入れるときの設定 | |
+| `EnvironmentConfig` `platform-settings` | Composition が読む、クラスターごとの設定。`environment.registry` には `loanScreening.registry` を入れる | `platformSettings`(アプリの chart の既定のバージョン、Gateway、ホスト名。クラウドの Composition を使うときは `aws` や `gcp` も) |
+| 開発者ポータル(名前空間 `dev-portal`) | `training-pfe-bespoke-dev-portal-service`。`http://<devPortal.hostname>:8080/` で開く。権限は、名前空間と `Environment` の作成・削除と、片付けの判断に使う一覧だけ | `devPortal.tag`(空なら入れない)、`devPortal.hostname`、`devPortal.namespacePrefix` |
+
+ポータルのイメージのタグ(`devPortal.tag`)は、`training-pfe-bespoke-dev-portal-service` の CI が push した `sha-<短い SHA>` を書く PR で更新します。
 
 ## 確認
 
