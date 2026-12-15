@@ -1,0 +1,71 @@
+{{- if .Values.platformApis.enabled }}
+# provider-helm(Ch6)。プラットフォームの API の Environment が、vCluster と、その中のアプリを Helm の chart で入れるのに使う。
+# Provider は platform-apis のパッケージの依存(dependsOn)にも書いてあるので、ここで入れなくても Crossplane が入れる。
+# ここで入れるのは、Provider に権限を与えるため(サービスアカウントの名前を決めて、ClusterRoleBinding で結ぶ)。
+# 名前は、Crossplane が依存として入れるときの名前(<Organization>-<リポジトリ>)と同じにする(同じ Provider を 2 つ入れないため)
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: crossplane-contrib-provider-helm
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  # バージョンは platform-apis の apis/crossplane.yaml(dependsOn)と training-pfe-workshop の versions.env にそろえる
+  package: xpkg.crossplane.io/crossplane-contrib/provider-helm:{{ .Values.providerHelm.version }}
+  runtimeConfigRef:
+    name: provider-helm
+---
+# Provider の Pod の設定。
+# - サービスアカウントの名前を決める(既定では、名前にハッシュが付いて決まらない)
+# - Release の状態を確かめる間隔を、既定の 10 分から 1 分にする。chart を更新した後に Ready に戻るまで、
+#   この間隔だけ待つため(Environment の READY が、そのあいだ False のままになる)
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-helm
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: provider-helm
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              args: [--poll=1m]
+---
+# provider-helm に、このクラスターに chart(vCluster)を入れる権限を与える。
+# chart は任意のリソース(ClusterRole なども)を作れるので、cluster-admin にする。
+# アプリチームは Release を直接作れず、プラットフォームの API(Environment)を通してだけ使う
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: provider-helm-cluster-admin
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: provider-helm
+    namespace: crossplane-system
+---
+# このクラスターに chart を入れるときの接続の設定(Provider の Pod の権限を使う)。
+# Environment の Composition は、vCluster をこの設定で入れる。vCluster の中のアプリは、環境ごとの ProviderConfig で入れる
+apiVersion: helm.m.crossplane.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: in-cluster
+  annotations:
+    # この種類(CRD)は、Provider が入ってからできる。それまでは同期が失敗し、やり直す
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  credentials:
+    source: InjectedIdentity
+{{- end }}

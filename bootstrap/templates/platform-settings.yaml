@@ -1,0 +1,14 @@
+{{- if .Values.platformApis.enabled }}
+# プラットフォームの API の Composition が読む、このクラスターの設定。
+# Composition はパッケージとして配るので、クラスターごとに違う値(レジストリ、Gateway、URL、クラウドのアカウントなど)は
+# Composition に書かず、ここに置く。Composition は EnvironmentConfig を名前(platform-settings)で読む
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: platform-settings
+data:
+  {{- $settings := deepCopy .Values.platformSettings }}
+  {{- /* アプリの chart とイメージの取得元は、root の Application が渡す値を使う(リポジトリに書かない) */}}
+  {{- $_ := set $settings.environment "registry" (required "loanScreening.registry を指定してください" .Values.loanScreening.registry) }}
+  {{- toYaml $settings | nindent 2 }}
+{{- end }}

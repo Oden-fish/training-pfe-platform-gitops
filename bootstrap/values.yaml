@@ -17,4 +17,42 @@ platformApis:
   # パッケージの取得元(例: docker.io/<namespace>)
   registry: ""
   # パッケージのバージョン。API を更新するときは、ここを書き換えて PR にする
-  version: v0.2.0
+  version: v0.3.0
+
+# provider-helm(Ch6 の Environment が使う)。platform-apis の apis/crossplane.yaml(dependsOn)とそろえる
+providerHelm:
+  version: v1.5.0
+
+# プラットフォームの API の Composition が読む、このクラスターの設定(EnvironmentConfig platform-settings)。
+# platformApis.enabled のときに作る
+platformSettings:
+  # 開発環境(Environment。Ch6)
+  environment:
+    # アプリの chart(loan-screening-application)の既定のバージョン。Environment で省略したときに使う。
+    # chart とイメージの取得元(registry)は、loanScreening.registry を使う
+    appChartVersion: 0.0.0-sha-0041aea
+    # アプリの入口(共有の Gateway)
+    gatewayName: shared
+    gatewayNamespace: gateway-system
+    # アプリの URL: http://<名前空間>.<ingressDomain>:<ingressPort>/(開発環境は 1 つの名前空間に 1 つ)
+    ingressDomain: localhost
+    ingressPort: 8080
+  # クラウドの Composition(platform-apis の databases-aws / databases-gcp)を使うときは、ここに足す
+  # aws:
+  #   region: ap-northeast-1
+  #   dbSubnetGroupName: platform-db
+  #   vpcSecurityGroupIds: [sg-0123456789abcdef0]
+  # gcp:
+  #   project: example-project
+  #   region: asia-northeast1
+  #   network: projects/example-project/global/networks/platform
+
+# 自作の開発者ポータル(training-pfe-bespoke-dev-portal-service。Ch6)。platformApis.enabled のときに入れる
+devPortal:
+  # イメージのタグ(CI が push した sha-<短い SHA>)。空のときは入れない。
+  # イメージの取得元(registry)は、loanScreening.registry を使う
+  tag: sha-d2a204f
+  # 画面を開くホスト名(http://<hostname>:8080/)
+  hostname: devportal.localhost
+  # 環境ごとに作る名前空間の名前の前に付ける文字列(環境 feature-x なら env-feature-x)
+  namespacePrefix: env-
