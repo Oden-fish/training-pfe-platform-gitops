@@ -1,0 +1,130 @@
+{{- if and .Values.platformApis.enabled .Values.devPortal.tag }}
+{{- $registry := required "loanScreening.registry を指定してください" .Values.loanScreening.registry }}
+{{- $gateway := .Values.platformSettings.environment }}
+# 自作の開発者ポータル(training-pfe-bespoke-dev-portal-service。Ch6)。
+# アプリチームは、Kubernetes の API を使わずに、画面か簡単な REST API で開発環境(Environment)を作ったり消したりできる。
+# ポータルは、環境ごとに名前空間(<namespacePrefix><環境の名前>)を作り、その中に Environment を作る
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev-portal
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bespoke-dev-portal
+  namespace: dev-portal
+---
+# ポータルが使う権限。利用者には Kubernetes の権限を渡さず、ポータルだけがこの権限を持つ
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bespoke-dev-portal
+rules:
+  # 環境ごとの名前空間を作り、環境を消した後に片付ける(ポータルは、自分で作った名前空間だけを消す)
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, create, delete]
+  - apiGroups: [platform.example.com]
+    resources: [environments]
+    verbs: [get, list, watch, create, delete]
+  # 名前空間を消す前に、中のリソースが消えたかを確かめる
+  - apiGroups: [platform.example.com]
+    resources: [messagebrokers]
+    verbs: [list]
+  - apiGroups: [helm.m.crossplane.io]
+    resources: [releases]
+    verbs: [list]
+  - apiGroups: [kafka.strimzi.io]
+    resources: [kafkatopics]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bespoke-dev-portal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: bespoke-dev-portal
+subjects:
+  - kind: ServiceAccount
+    name: bespoke-dev-portal
+    namespace: dev-portal
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bespoke-dev-portal
+  namespace: dev-portal
+  labels:
+    app.kubernetes.io/name: bespoke-dev-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bespoke-dev-portal
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bespoke-dev-portal
+    spec:
+      serviceAccountName: bespoke-dev-portal
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          # CI が push したイメージ。タグは values.yaml の devPortal.tag
+          image: {{ $registry }}/bespoke-dev-portal-service:{{ .Values.devPortal.tag }}
+          env:
+            - name: NAMESPACE_PREFIX
+              value: {{ .Values.devPortal.namespacePrefix | quote }}
+          ports:
+            - name: http
+              containerPort: 8084
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bespoke-dev-portal
+  namespace: dev-portal
+spec:
+  selector:
+    app.kubernetes.io/name: bespoke-dev-portal
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# 画面と API は、共有の Gateway から http://<devPortal.hostname>:8080/ で開く
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: bespoke-dev-portal
+  namespace: dev-portal
+spec:
+  parentRefs:
+    - name: {{ $gateway.gatewayName }}
+      namespace: {{ $gateway.gatewayNamespace }}
+  hostnames:
+    - {{ .Values.devPortal.hostname | quote }}
+  rules:
+    - backendRefs:
+        - name: bespoke-dev-portal
+          port: 80
+{{- end }}

@@ -1,7 +1,7 @@
 {{- with .Values.platformApis }}
 {{- if .enabled }}
 # プラットフォームの API(training-pfe-platform-apis)。Configuration パッケージを入れると、Crossplane が
-# XRD(Database、KeyValueStore、MessageBroker)、Composition、関数を入れる。
+# XRD(Database、KeyValueStore、MessageBroker、Environment)、Composition、関数、Provider(provider-helm)を入れる。
 # 新しいバージョンを出すときは、values.yaml の platformApis.version を書き換えて PR にする。
 apiVersion: pkg.crossplane.io/v1
 kind: Configuration
@@ -35,6 +35,10 @@ rules:
     verbs: ["*"]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
+    verbs: ["*"]
+  # Environment(アプリの入口)
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
     verbs: ["*"]
 {{- end }}
 {{- end }}
