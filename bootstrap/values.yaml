@@ -17,4 +17,4 @@ platformApis:
   # パッケージの取得元(例: docker.io/<namespace>)
   registry: ""
   # パッケージのバージョン。API を更新するときは、ここを書き換えて PR にする
-  version: v0.1.0
+  version: v0.2.0
