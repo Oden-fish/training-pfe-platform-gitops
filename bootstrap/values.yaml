@@ -17,7 +17,7 @@ platformApis:
   # パッケージの取得元(例: docker.io/<namespace>)
   registry: ""
   # パッケージのバージョン。API を更新するときは、ここを書き換えて PR にする
-  version: v0.2.0
+  version: v0.3.0
 
 # provider-helm(Ch6 の Environment が使う)。platform-apis の apis/crossplane.yaml(dependsOn)とそろえる
 providerHelm:
@@ -51,7 +51,7 @@ platformSettings:
 devPortal:
   # イメージのタグ(CI が push した sha-<短い SHA>)。空のときは入れない。
   # イメージの取得元(registry)は、loanScreening.registry を使う
-  tag: ""
+  tag: sha-d2a204f
   # 画面を開くホスト名(http://<hostname>:8080/)
   hostname: devportal.localhost
   # 環境ごとに作る名前空間の名前の前に付ける文字列(環境 feature-x なら env-feature-x)
