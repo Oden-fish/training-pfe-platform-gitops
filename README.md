@@ -51,6 +51,7 @@ root の Application が、次の値を渡します。Owner やレジストリ�
 - 失敗したら、間隔を空けて 10 回までやり直します(プラットフォームの API がまだ入っていないときなど)。
 - 名前空間 `loan-screening-<環境>` を作り、サービスメッシュ(Istio の ambient)に入れます。
 - Git の内容と違っていたら、自動で合わせます(`prune`、`selfHeal`)。環境のディレクトリを消すと、その環境のリソースも消えます。
+- 例外として、HTTPRoute の `weight` と、カナリアの間だけ増えるヘッダーのルール(`loan-portal-canary-header`)の違いは無視します。Argo Rollouts(Ch8)が書き換えるためです。違いのあるリソースだけを apply する(`ApplyOutOfSyncOnly`)ので、カナリアの途中で別の値を変えても、割合は戻りません。
 
 ### プラットフォームの API
 
