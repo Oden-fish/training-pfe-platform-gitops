@@ -53,6 +53,14 @@ spec:
       destination:
         server: https://kubernetes.default.svc
         namespace: {{`loan-screening-{{ .path.basename }}`}}
+      # Argo Rollouts(Ch8)のカナリアの間は、コントローラーが HTTPRoute の振り分けの割合(weight)を書き換え、
+      # 確認用のヘッダーのルールを足す。Argo CD が元に戻さないように、その 2 つの違いだけを無視する
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          jqPathExpressions:
+            - .spec.rules[].backendRefs[].weight
+            - .spec.rules[] | select((.name // "") | startswith("loan-portal-canary-header"))
       syncPolicy:
         # Git の内容と違っていたら、自動で合わせる(クラスターを直接変えても戻る)
         automated:
@@ -60,6 +68,9 @@ spec:
           selfHeal: true
         syncOptions:
           - CreateNamespace=true
+          # Git と違いのあるリソースだけを apply する。カナリアの途中でほかの値を変えたときに、違いを無視している
+          # HTTPRoute まで apply して、振り分けの割合を戻してしまわないようにするため
+          - ApplyOutOfSyncOnly=true
         # 失敗したら、間隔を空けてやり直す(例: プラットフォームの API がまだ入っていないときに、XR を作れなかった場合)
         retry:
           limit: 10
