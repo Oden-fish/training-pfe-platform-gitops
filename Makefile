@@ -25,6 +25,9 @@ lint: $(HELM) ## bootstrap/ をチェックする(helm lint と、テンプレ�
 	  --set platformApis.enabled=true --set platformApis.registry=docker.io/example > /dev/null
 	$(HELM) template platform bootstrap --namespace argocd $(LINT_VALUES) \
 	  --set platformApis.enabled=true --set platformApis.registry=docker.io/example --set devPortal.tag=sha-0000000 > /dev/null
+	@# Kyverno のルールを入れる場合
+	$(HELM) template platform bootstrap --namespace argocd $(LINT_VALUES) \
+	  --set policies.enabled=true --set policies.enforce=true --set policies.signatures.enabled=true --set policies.repoURL=https://github.com/example/training-pfe-platform-policies > /dev/null
 
 $(HELM):
 	mkdir -p $(LOCALBIN)

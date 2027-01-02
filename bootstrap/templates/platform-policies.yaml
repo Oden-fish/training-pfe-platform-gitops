@@ -1,0 +1,89 @@
+{{- with .Values.policies }}
+{{- if .enabled }}
+# Kyverno のルール(training-pfe-platform-policies)。リポジトリのタグを指定して入れる。
+# 新しいルールを出すときは、values.yaml の policies.revision を書き換えて PR にする。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-policies
+  namespace: {{ $.Release.Namespace }}
+  # Application を消したら、ルールも消す
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ required "policies.repoURL を指定してください" .repoURL }}
+    targetRevision: {{ required "policies.revision を指定してください" .revision }}
+    path: baseline
+    # リポジトリのルールは、どのクラスターでも同じ。クラスターごとに違う値だけを、ここで差し込む
+    kustomize:
+      patches:
+        # 自分たちのイメージの取得元
+        - target: { kind: ConfigMap, name: platform-policy-settings }
+          patch: |-
+            - op: replace
+              path: /data/appRegistry
+              value: {{ required "loanScreening.registry を指定してください" $.Values.loanScreening.registry }}
+        # 違反を記録するだけ(Audit)か、止める(Deny)か
+        - target: { kind: ValidatingPolicy }
+          patch: |-
+            - op: replace
+              path: /spec/validationActions
+              value: [{{ if .enforce }}Deny{{ else }}Audit{{ end }}]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- if .signatures.enabled }}
+---
+# イメージの署名のルール。公開鍵(ConfigMap cosign-public-key)が要るので、ほかのルールとは別の Application にする
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-policies-signatures
+  namespace: {{ $.Release.Namespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ .repoURL }}
+    targetRevision: {{ .revision }}
+    path: image-signature
+    kustomize:
+      patches:
+        - target: { kind: ImageValidatingPolicy }
+          patch: |-
+            - op: replace
+              path: /spec/validationActions
+              value: [{{ if .signatures.enforce }}Deny{{ else }}Audit{{ end }}]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
+{{- end }}
+{{- end }}

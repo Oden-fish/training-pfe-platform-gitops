@@ -12,6 +12,9 @@ root の Application(platform)        training-pfe-workshop の make gitops で�
     │   ├── loan-screening-dev
     │   ├── loan-screening-staging
     │   └── loan-screening-production
+    ├── (Kyverno が入っているとき)ルール
+    │   ├── Application platform-policies             ラベル、root の禁止、イメージの取得元
+    │   └── Application platform-policies-signatures  イメージの署名(公開鍵があるとき)
     └── (Crossplane が入っているとき)プラットフォームの API
         ├── Configuration platform-apis
         ├── ClusterRole platform-apis:aggregate-to-crossplane
@@ -31,6 +34,9 @@ root の Application が、次の値を渡します。Owner やレジストリ�
 | `loanScreening.registry` | chart とイメージの取得元(例: `docker.io/<namespace>`) |
 | `platformApis.enabled` | プラットフォームの API を入れるか。`make gitops` が、クラスターに Crossplane が入っていれば `true` にする |
 | `platformApis.registry` | プラットフォームの API のパッケージの取得元(例: `docker.io/<namespace>`) |
+| `policies.enabled` | Kyverno のルールを入れるか。`make gitops` が、クラスターに Kyverno が入っていれば `true` にする |
+| `policies.repoURL` | ルールのリポジトリ(`training-pfe-platform-policies`)の URL |
+| `policies.signatures.enabled` | イメージの署名のルールを入れるか。`make gitops` が、公開鍵(ConfigMap `kyverno/cosign-public-key`)があれば `true` にする |
 
 プラットフォームの API のバージョン(`platformApis.version`)は、`bootstrap/values.yaml` に書きます。API を更新するときは、ここを書き換える PR を出します。
 
@@ -59,6 +65,18 @@ root の Application が、次の値を渡します。Owner やレジストリ�
 
 - `Configuration` は、Git から消してもクラスターからは消しません(`Prune=false`、`Delete=false`)。消すと XRD が消え、それを使っている環境のデータサービスもすべて消えるためです。
 - Crossplane は、Composition が作るリソース(CloudNativePG の `Cluster`、Strimzi の `Kafka` など)を扱う権限を持っていません。ClusterRole で与えます(パッケージには権限を入れられないため)。Composition で新しい種類のリソースを使うときは、ここに足します。
+
+### Kyverno のルール
+
+`training-pfe-platform-policies` のルールを、タグを指定して入れます。ルールの対象は `loan-screening-*` の名前空間(与信審査アプリの環境)だけです。次の値は、`bootstrap/values.yaml` を書き換える PR で変えます。
+
+| 値 | 内容 |
+|---|---|
+| `policies.revision` | ルールのバージョン(タグ)。環境リポジトリの `Makefile` の `POLICIES_VERSION` とそろえる |
+| `policies.enforce` | `false` は違反を記録するだけ(Audit)、`true` は止める(Deny) |
+| `policies.signatures.enforce` | 署名のルールの、同じ設定。3 つの環境のイメージがすべて署名済みになってから `true` にする |
+
+イメージの取得元(ルールの設定の `appRegistry`)には、`loanScreening.registry` を差し込みます。
 
 ### 開発環境(Ch6)
 
