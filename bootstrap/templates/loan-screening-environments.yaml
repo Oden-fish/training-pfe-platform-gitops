@@ -43,13 +43,15 @@ spec:
         - repoURL: {{ .environmentsRepoURL }}
           targetRevision: {{ .revision }}
           ref: values
-        # 環境のデータサービス(Ch5)。envs/<環境>/infrastructure.yaml に書いた XR(Database など)をそのまま入れる。
+        # 環境のデータサービス(Ch5)。envs/<環境>/ の infrastructure.yaml と infrastructure/*.yaml に書いた XR(Database など)を
+        # そのまま入れる。infrastructure/ には、開発者ポータル(Backstage)のテンプレートが、XR を 1 つずつ別のファイルで追加する。
         # ファイルが無い環境では、何も入れない
         - repoURL: {{ .environmentsRepoURL }}
           targetRevision: {{ .revision }}
           path: {{`'{{ .path.path }}'`}}
           directory:
-            include: infrastructure.yaml
+            recurse: true
+            include: '{infrastructure.yaml,infrastructure/*.yaml}'
       destination:
         server: https://kubernetes.default.svc
         namespace: {{`loan-screening-{{ .path.basename }}`}}
