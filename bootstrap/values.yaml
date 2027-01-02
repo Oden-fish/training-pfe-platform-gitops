@@ -56,3 +56,21 @@ devPortal:
   hostname: devportal.localhost
   # 環境ごとに作る名前空間の名前の前に付ける文字列(環境 feature-x なら env-feature-x)
   namespacePrefix: env-
+
+# Kyverno のルール(training-pfe-platform-policies)
+policies:
+  # Kyverno が入っているか。make gitops が、クラスターを調べて渡す
+  enabled: false
+  # training-pfe-platform-policies の URL。make gitops が渡す
+  repoURL: ""
+  # ルールのバージョン(タグ)。ルールを更新するときは、ここを書き換えて PR にする
+  revision: v0.1.0
+  # false は、違反を記録するだけ(Audit)。true は、違反するリソースを止める(Deny)。
+  # 記録を見て、違反が無いことを確かめてから true にする
+  enforce: false
+  # イメージの署名のルール(training-pfe-platform-policies の image-signature/)
+  signatures:
+    # 署名の公開鍵があるか。make gitops が、クラスターを調べて渡す
+    enabled: false
+    # false は記録だけ、true は署名の無いイメージを止める。3 つの環境のイメージがすべて署名済みになってから true にする
+    enforce: false
