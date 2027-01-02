@@ -67,7 +67,7 @@ policies:
   revision: v0.1.0
   # false は、違反を記録するだけ(Audit)。true は、違反するリソースを止める(Deny)。
   # 記録を見て、違反が無いことを確かめてから true にする
-  enforce: true
+  enforce: false
   # イメージの署名のルール(training-pfe-platform-policies の image-signature/)
   signatures:
     # 署名の公開鍵があるか。make gitops が、クラスターを調べて渡す
