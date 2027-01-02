@@ -47,7 +47,7 @@ root の Application が、次の値を渡します。Owner やレジストリ�
 環境リポジトリの `envs/*/environment.yaml` を読み、環境ごとに Application を作ります。
 
 - chart のバージョンは `environment.yaml` の `chartVersion`、values は同じディレクトリの `values.yaml` です。
-- 同じディレクトリに `infrastructure.yaml` があれば、そこに書いた XR(プラットフォームの API の `Database` など)も入れます。無い環境では何も入れません。
+- 同じディレクトリに `infrastructure.yaml` か `infrastructure/*.yaml` があれば、そこに書いた XR(プラットフォームの API の `Database` など)も入れます。無い環境では何も入れません。
 - 失敗したら、間隔を空けて 10 回までやり直します(プラットフォームの API がまだ入っていないときなど)。
 - 名前空間 `loan-screening-<環境>` を作り、サービスメッシュ(Istio の ambient)に入れます。
 - Git の内容と違っていたら、自動で合わせます(`prune`、`selfHeal`)。環境のディレクトリを消すと、その環境のリソースも消えます。
